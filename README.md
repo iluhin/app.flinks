@@ -11,8 +11,8 @@ Android и программа для Windows, после которой коро
 буфере обмена сама.
 
 [**▶ Открыть в браузере**](https://links.iluh.in/) ·
-[**⬇ Android**](https://github.com/iluhin/app.flinks/releases/latest/download/Flinks-2.0.5.apk) ·
-[**⬇ Windows**](../../releases/latest) ·
+[**⬇ Android**](https://github.com/iluhin/app.flinks/releases/latest/download/Flinks-2.0.6.apk) ·
+[**⬇ Windows**](https://github.com/iluhin/app.flinks/releases/latest/download/Flinks-2.0.6.exe) ·
 [**📖 Вики**](../../wiki)
 
 </div>
@@ -34,6 +34,10 @@ Android и программа для Windows, после которой коро
 файлов и ссылок.
 
 ## Приложение для Android
+
+### Новое в [2.0.6](../../releases/tag/v2.0.6)
+
+Профиль под названием и полные названия уровней. На Android можно проверить обновления вручную. В Windows надпись слева видна целиком, а светлячок на рабочем столе мягко светится при наведении.
 
 ### Новое в [2.0.5](../../releases/tag/v2.0.5)
 
@@ -92,7 +96,7 @@ Android и программа для Windows, после которой коро
 ## История версий
 
 Все выпуски с описанием — на [странице выпусков](../../releases): приложение и
-программа нумеруются отдельно (Android 2.0.5 и Windows 2.0). Свежие файлы всегда висят
+программа нумеруются отдельно (Android 2.0.6 и Windows 2.0.6). Свежие файлы всегда висят
 на [последнем выпуске](../../releases/latest), их же отдаёт сайт. Коротко обо
 всех версиях — [в вики](../../wiki/Versions).
 
