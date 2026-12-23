@@ -1,0 +1,69 @@
+name: Flinks Android 2.0 (14)
+on:
+  push:
+    branches: ['publish/android-2.0-14-49eb17fd']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Проверить пакет и подготовить обновление Android
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo '49eb17fd7ec6f27153266446e7745976ffde6d3f21b016742ae856b5261ea2f4  apk/Flinks-2.0.apk' | sha256sum -c -
+          test "$(gh api repos/iluhin/app.flinks/releases/latest --jq .tag_name)" = v2.0
+          gh api repos/iluhin/app.flinks/releases/tags/v2.0 > before.json
+          gh release download v2.0 -p update.json -D prior
+          python3 - <<'PY'
+          import json,hashlib,pathlib
+          p=pathlib.Path
+          f=p("apk/Flinks-2.0.apk")
+          b=f.read_bytes()
+          old=json.loads(p("prior/update.json").read_text())
+          assert old["versionName"]=="2.0" and old["versionCode"] in (13,14)
+          assert old["sha256"].lower() in ("747c37735583331702c7ebffd68d846d02f35af7fa16557b0449d29e6a6d1dfe", "49eb17fd7ec6f27153266446e7745976ffde6d3f21b016742ae856b5261ea2f4")
+          url="https://github.com/iluhin/app.flinks/releases/download/v2.0/Flinks-2.0.apk"
+          note="Новая заставка Flinks в светлой и тёмной темах. Коснись экрана, чтобы пропустить анимацию. При открытии через ярлык, ссылку или «Поделиться» ждать не нужно."
+          obj=dict(ok=True,versionCode=14,versionName="2.0",size=len(b),sha256=hashlib.sha256(b).hexdigest(),notes=note,url=url)
+          p("update.json").write_text(json.dumps(obj,ensure_ascii=False,indent=2)+"\n")
+          body=json.loads(p("before.json").read_text())["body"] or ""
+          fresh=p("releases/v2.0.md").read_text().split("## Сборка 14",1)[1].split("## Сборка 13",1)[0].strip()
+          if "## Сборка 14" not in body:
+              body="## Сборка 14 "+fresh+"\n\n"+body
+          p("notes.md").write_text(body)
+          print("Android",obj["versionName"],obj["versionCode"],obj["size"],obj["sha256"])
+          PY
+      - name: Обновить только APK и описание для автообновления
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release upload v2.0 apk/Flinks-2.0.apk --clobber
+          gh release upload v2.0 update.json --clobber
+          gh release edit v2.0 --notes-file notes.md
+      - name: Проверить опубликованные файлы
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v2.0 -p 'Flinks-2.0.apk' -p 'update.json' -D checked
+          cmp apk/Flinks-2.0.apk checked/Flinks-2.0.apk
+          cmp update.json checked/update.json
+          gh api repos/iluhin/app.flinks/releases/tags/v2.0 > after.json
+          python3 - <<'PY'
+          import json
+          def others(name):
+              return {a["name"]:a["id"] for a in json.load(open(name))["assets"] if a["name"] not in ["Flinks-2.0.apk","update.json"]}
+          assert others("before.json")==others("after.json")
+          assert "## Сборка 14" in json.load(open("after.json"))["body"]
+          PY
+          curl -fsSL --retry 3 https://github.com/iluhin/app.flinks/releases/latest/download/update.json -o latest.json
+          cmp latest.json update.json
+          curl -fsSL --retry 3 https://github.com/iluhin/app.flinks/releases/download/v2.0/Flinks-2.0.apk -o published.apk
+          cmp published.apk apk/Flinks-2.0.apk
