@@ -1,0 +1,51 @@
+name: Выпустить Flinks 2.0.6
+on:
+  push:
+    branches: ['publish/flinks-2.0.6-8af2925b']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Проверить файлы и подготовить обновления
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/iluhin/app.flinks/releases/latest --jq .tag_name)" = v2.0.5
+          mkdir dist
+          cp apk/Flinks-2.0.6.apk win/Flinks-2.0.6.exe dist/
+          cd dist
+          echo "2a3099db3e55572807debc7eaec7e747389af1895228e4830f9aad254b86010f  Flinks-2.0.6.apk" | sha256sum -c -
+          echo "ca24eb1534b4093ace97e33d2ff49c32dd16cf9324d8229b7a57c1a88dd5f14f  Flinks-2.0.6.exe" | sha256sum -c -
+          python3 - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          for ext, tag, dst in [('exe','win-v2.0.6','update-windows.json'),('apk','v2.0.6','update.json')]:
+              f=Path('Flinks-2.0.6.'+ext)
+              data=f.read_bytes()
+              info=dict(ok=True, size=len(data), sha256=hashlib.sha256(data).hexdigest(), url=f'https://github.com/iluhin/app.flinks/releases/download/{tag}/{f.name}')
+              if ext=='exe':
+                  info.update(version='2.0.6',notes='Профиль под названием, полные названия уровней и мягкая подсветка светлячка при наведении.')
+              else:
+                  info.update(versionName='2.0.6',versionCode=16,notes='Профиль под названием, полные названия уровней. Проверка обновлений при возврате в приложение и вручную.')
+              Path(dst).write_text(json.dumps(info,ensure_ascii=False,indent=2))
+          PY
+      - name: Выпустить обе версии и сверить загрузки
+        run: |
+          set -euo pipefail
+          gh release create win-v2.0.6 dist/*.exe dist/update-windows.json --target b0d013789307184219fddaca704024234dd44ddd --title 'Flinks 2.0.6 · Windows' --notes 'Профиль под названием, полные названия уровней, вся анимация в углу и плавное свечение светлячка при наведении.' --latest=false
+          gh release create v2.0.6 dist/* --target b0d013789307184219fddaca704024234dd44ddd --title 'Flinks 2.0.6 · Android и Windows' --notes-file releases/v2.0.6.md --latest
+          test "$(gh api repos/iluhin/app.flinks/releases/latest --jq .tag_name)" = v2.0.6
+          for f in dist/*; do
+            curl -fsSL --retry 4 "https://github.com/iluhin/app.flinks/releases/latest/download/$(basename "$f")" -o check
+            cmp check "$f"
+          done
+          for f in dist/*.json; do
+            curl -fsSL --retry 4 "$(jq -r .url "$f")" -o check
+            echo "$(jq -r .sha256 "$f")  check" | sha256sum -c -
+          done
