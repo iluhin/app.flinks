@@ -1,0 +1,57 @@
+name: Выпуск Flinks 2.0.5
+on:
+  push:
+    branches: ['publish/android-2.0.5-8a699905']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Проверить APK и сохранить файлы Windows
+        run: |
+          set -euo pipefail
+          echo "1539f6374a7c9d04faf356fbdb3860cb1ad453e3d2808ba4ce17d400b766a7f7  apk/Flinks-2.0.5.apk" | sha256sum -c -
+          gh api repos/iluhin/app.flinks/releases/latest > previous.json
+          mkdir dist
+          cp apk/Flinks-2.0.5.apk dist/
+          python3 - <<'PY'
+          import json,hashlib,subprocess
+          from pathlib import Path
+          prev=json.loads(Path('previous.json').read_text())
+          assert prev['tag_name']=='v2.0'
+          for asset in prev['assets']:
+              n=asset['name']
+              if n.lower().endswith(('.exe','.msi','.zip')) or n=='update-windows.json':
+                  assert n==Path(n).name
+                  subprocess.run(['gh','release','download','v2.0','-p',n,'-D','dist'],check=True)
+                  data=Path('dist',n).read_bytes()
+                  assert len(data)==asset['size']
+                  if asset.get('digest'):assert asset['digest']=='sha256:'+hashlib.sha256(data).hexdigest()
+                  print('Kept',n)
+          apk=Path('dist/Flinks-2.0.5.apk').read_bytes()
+          notes=Path('releases/v2.0.5.md').read_text().split('\n',2)[2].strip()
+          Path('notes.md').write_text(notes)
+          obj=dict(ok=True,versionName='2.0.5',versionCode=15,size=len(apk),sha256=hashlib.sha256(apk).hexdigest(),notes='Новые значки и виджеты 2×1 и 4×1. После обновления открой Flinks, затем добавь виджет через меню рабочего стола.',url='https://github.com/iluhin/app.flinks/releases/download/v2.0.5/Flinks-2.0.5.apk')
+          Path('dist/update.json').write_text(json.dumps(obj,ensure_ascii=False,indent=2)+'\n')
+          PY
+      - name: Опубликовать v2.0.5
+        run: |
+          set -euo pipefail
+          gh release create v2.0.5 dist/* --target 8a6999059aa9c1fd36ef3c52cac1705e6a7a6fda --title 'Flinks 2.0.5 · Новые значки и виджеты Android' --notes-file notes.md --latest
+      - name: Сверить публичные файлы и автообновление
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/iluhin/app.flinks/releases/latest --jq .tag_name)" = v2.0.5
+          for f in dist/*; do
+            curl -fsSL --retry 4 "https://github.com/iluhin/app.flinks/releases/latest/download/$(basename "$f")" -o check
+            cmp check "$f"
+          done
+          curl -fsSL --retry 4 "$(jq -r .url dist/update.json)" -o phone.apk
+          cmp phone.apk apk/Flinks-2.0.5.apk
+          sha256sum phone.apk
